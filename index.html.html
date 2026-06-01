@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>课件魔法师 - AI PPT优化平台</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-light: #3b82f6;
+            --primary-dark: #1d4ed8;
+            --bg: #f0f4ff;
+            --sidebar-bg: #ffffff;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --radius: 12px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+            --shadow-lg: 0 10px 25px rgba(37,99,235,0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* ========== 侧边栏 ========== */
+        .sidebar {
+            width: 240px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: var(--shadow);
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        .sidebar .logo {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 20px;
+            padding: 0 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar .logo::before {
+            content: "✨";
+            font-size: 24px;
+        }
+
+        .sidebar .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 14px;
+            transition: all 0.2s;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+            font-family: inherit;
+            position: relative;
+        }
+
+        .sidebar .nav-item:hover {
+            background: #f1f5f9;
+            color: var(--text);
+        }
+
+        .sidebar .nav-item.active {
+            background: #eff6ff;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .sidebar .nav-item .badge {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #ef4444;
+            color: white;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .sidebar .user-info {
+            margin-top: auto;
+            padding: 12px;
+            background: #f8fafc;
+            border-radius: var(--radius);
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .sidebar .user-info .email {
+            font-weight: 600;
+            color: var(--text);
+            word-break: break-all;
+        }
+
+        .sidebar .btn-logout {
+            margin-top: 8px;
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .sidebar .btn-logout:hover {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #ef4444;
+        }
+
+        /* ========== 主内容区 ========== */
+        .main {
+            flex: 1;
+            padding: 32px 40px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+        }
+
+        /* 功能标签 */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--card-bg);
+            padding: 4px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 4px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .tab.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+        }
+
+        .tab-desc {
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            min-height: 20px;
+        }
+
+        /* 上传区 */
+        .upload-zone {
+            background: var(--card-bg);
+            border: 2px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: var(--shadow);
+            margin-bottom: 16px;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--primary-light);
+            background: #f8faff;
+        }
+
+        .upload-zone.has-file {
+            border-color: var(--success);
+            border-style: solid;
+            background: #f0fdf4;
+        }
+
+        .upload-zone .icon {
+            font-size: 40px;
+            margin-bottom: 8px;
+        }
+
+        .upload-zone .text {
+            font-size: 15px;
+            color: var(--text-secondary);
+        }
+
+        .upload-zone .file-name {
+            font-weight: 600;
+            color: var(--text);
+            margin-top: 4px;
+        }
+
+        #textInputArea {
+            display: none;
+        }
+
+        #textInputArea textarea {
+            width: 100%;
+            min-height: 160px;
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            font-size: 15px;
+            font-family: inherit;
+            resize: vertical;
+            box-shadow: var(--shadow);
+            transition: border 0.2s;
+        }
+
+        #textInputArea textarea:focus {
+            outline: none;
+            border-color: var(--primary-light);
+        }
+
+        /* 筛选栏 */
+        .filters {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .filter-group label {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .filter-group select {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
+        .style-btns, .image-source-btns {
+            display: flex;
+            gap: 6px;
+        }
+
+        .style-btn, .source-btn {
+            padding: 6px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .style-btn.active, .source-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* 提交按钮 */
+        .btn-submit {
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(37,99,235,0.3);
+            margin-bottom: 32px;
+            font-family: inherit;
+        }
+
+        .btn-submit:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+
+        .btn-submit:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* 模板展示区 */
+        .templates-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--text);
+        }
+
+        .template-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .template-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            overflow: hidden;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all 0.2s;
+            box-shadow: var(--shadow);
+        }
+
+        .template-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .template-card.selected {
+            border-color: var(--primary);
+        }
+
+        .template-card .preview {
+            height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            color: white;
+            font-weight: 700;
+        }
+
+        .template-card .info {
+            padding: 10px 12px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* ========== 弹窗通用 ========== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 16px;
+            padding: 32px;
+            width: 450px;
+            max-width: 90vw;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+        }
+
+        .modal h3 {
+            margin-bottom: 16px;
+            color: var(--text);
+        }
+
+        .modal input, .modal textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 15px;
+            margin-bottom: 12px;
+            font-family: inherit;
+        }
+
+        .modal textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .modal .btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: inherit;
+            margin-top: 4px;
+        }
+
+        .modal .btn-close {
+            background: #f1f5f9;
+            color: var(--text);
+            margin-top: 8px;
+        }
+
+        /* 历史文件页 */
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .history-item {
+            background: var(--card-bg);
+            padding: 12px 16px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            font-size: 14px;
+        }
+
+        .history-item a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        /* 登录页 */
+        #loginPage {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            width: 100%;
+        }
+
+        #appPage {
+            display: none;
+            width: 100%;
+        }
+
+        .login-card {
+            background: white;
+            padding: 48px 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(37,99,235,0.1);
+            width: 380px;
+            text-align: center;
+        }
+
+        .login-card h1 {
+            font-size: 24px;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+
+        .login-card p {
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+            font-size: 14px;
+        }
+
+        .login-card input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 15px;
+            margin-bottom: 12px;
+            font-family: inherit;
+        }
+
+        .login-card .btn-primary {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .login-card .btn-link {
+            background: none;
+            border: none;
+            color: var(--primary);
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 200;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
+        /* 公告动画 */
+        @keyframes shrinkToSidebar {
+            0% { opacity: 1; transform: scale(1); top: 50%; left: 50%; }
+            100% { opacity: 0.5; transform: scale(0.2); top: 10px; left: 10px; }
+        }
+
+        .announcement-shrinking {
+            animation: shrinkToSidebar 0.8s forwards;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- 登录页 -->
+<div id="loginPage">
+    <div class="login-card">
+        <h1>✨ 课件魔法师</h1>
+        <p>让旧课件焕发新生，AI帮你绘声绘色</p>
+        <input type="email" id="loginEmail" placeholder="请输入邮箱地址">
+        <input type="password" id="loginPassword" placeholder="请输入密码">
+        <button class="btn-primary" onclick="handleLogin()">登 录</button>
+        <button class="btn-link" onclick="handleSignup()">还没有账号？立即注册</button>
+        <div style="font-size:12px;color:var(--text-secondary);margin-top:12px;">
+            <a href="#" onclick="showUserAgreement()">《用户协议》</a> |
+            <a href="#" onclick="showPrivacyPolicy()">《隐私政策》</a>
+        </div>
+        <p style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
+            内测期间，注册即赠送 50 积分
+        </p>
+    </div>
+</div>
+
+<!-- 应用页 -->
+<div id="appPage">
+    <div class="sidebar">
+        <div class="logo">课件魔法师</div>
+        <button class="nav-item active" data-page="create">
+            📄 制作新PPT
+        </button>
+        <button class="nav-item" data-page="history">
+            📂 历史文件
+        </button>
+        <button class="nav-item" id="btnRedeemCenter">
+            🎁 兑换中心
+        </button>
+        <button class="nav-item" id="btnInvite">
+            🎁 邀请好友
+        </button>
+        <button class="nav-item" id="btnAnnouncement">
+            📢 公告 <span class="badge" id="announceBadge" style="display:none;">NEW</span>
+        </button>
+        <button class="nav-item" id="btnPricing">
+            💰 积分规则
+        </button>
+        <button class="nav-item" id="btnFeedback">
+            💬 反馈建议
+        </button>
+        <div class="user-info">
+            <div>当前积分</div>
+            <div style="font-size:22px;font-weight:700;color:var(--primary);" id="pointsDisplay">--</div>
+            <div class="email" id="userEmailDisplay"></div>
+        </div>
+        <button class="btn-logout" onclick="handleLogout()">退出登录</button>
+    </div>
+
+    <div class="main">
+        <div class="container" id="pageCreate">
+            <div class="tabs">
+                <button class="tab" data-mode="create">📝 制作新PPT</button>
+                <button class="tab active" data-mode="remake">🔄 重绘旧PPT</button>
+                <button class="tab" data-mode="enrich">➕ 补充PPT</button>
+            </div>
+            <div class="tab-desc" id="tabDesc">保留原内容，全新视觉风格和排版</div>
+
+            <div class="upload-zone" id="uploadZone">
+                <div class="icon">📤</div>
+                <div class="text">拖拽PPT文件到此处，或点击选择文件</div>
+                <div class="file-name" id="fileNameDisplay"></div>
+            </div>
+            <input type="file" id="fileInput" accept=".pptx" style="display:none;">
+
+            <div id="textInputArea">
+                <textarea placeholder="请输入你想制作课件的大纲或文字内容..."></textarea>
+            </div>
+
+            <div class="filters">
+                <div class="filter-group">
+                    <label>年级：</label>
+                    <select id="gradeSelect">
+                        <option>小学</option><option>初中</option><option selected>高中</option><option>大学</option><option>其他</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>科目：</label>
+                    <select id="subjectSelect">
+                        <option>语文</option><option>数学</option><option>英语</option><option>物理</option><option>化学</option>
+                        <option>生物</option><option>历史</option><option>地理</option><option>政治</option><option>其他</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>风格：</label>
+                    <div class="style-btns">
+                        <button class="style-btn active" data-style="simple">简约</button>
+                        <button class="style-btn" data-style="cartoon">卡通</button>
+                        <button class="style-btn" data-style="business">商务</button>
+                        <button class="style-btn" data-style="chinese">国风</button>
+                    </div>
+                </div>
+                <div class="filter-group">
+                    <label>图片来源：</label>
+                    <div class="image-source-btns">
+                        <button class="source-btn active" data-source="ai">🤖 纯AI生成</button>
+                        <button class="source-btn" data-source="mixed">🌐 AI+实际图片</button>
+                        <button class="source-btn" data-source="real">📸 纯实际图片</button>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-submit" id="btnSubmit" disabled>🚀 开始优化 PPT</button>
+
+            <div class="templates-title">📐 选择参考模板（可选）</div>
+            <div class="template-grid" id="templateGrid"></div>
+        </div>
+
+        <div class="container" id="pageHistory" style="display:none;">
+            <h3 style="margin-bottom:16px;">📂 我的历史文件</h3>
+            <div class="history-list" id="historyList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 公告弹窗 -->
+<div class="modal-overlay" id="announceModal">
+    <div class="modal" id="announceModalBox">
+        <h3 id="announceTitle"></h3>
+        <div id="announceContent" style="margin-bottom:16px;"></div>
+        <button class="btn" onclick="closeAnnounceModal()">关闭</button>
+    </div>
+</div>
+
+<!-- 公告列表弹窗 -->
+<div class="modal-overlay" id="announceListModal">
+    <div class="modal">
+        <h3>📢 公告列表</h3>
+        <div id="announceListContent" style="max-height:300px;overflow-y:auto;margin-bottom:12px;"></div>
+        <button class="btn btn-close" onclick="document.getElementById('announceListModal').classList.remove('show')">关闭</button>
+    </div>
+</div>
+
+<!-- 兑换弹窗 -->
+<div class="modal-overlay" id="redeemModal">
+    <div class="modal">
+        <h3>🎁 兑换积分</h3>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">请输入你的兑换码</p>
+        <input type="text" id="redeemCodeInput" placeholder="例如：PPT2024-XXXX-XXXX">
+        <button class="btn" onclick="handleRedeem()">立即兑换</button>
+        <div id="redeemPricing" style="font-size:12px;color:var(--text-secondary);margin-top:12px;"></div>
+        <button class="btn btn-close" onclick="closeRedeemModal()">关闭</button>
+    </div>
+</div>
+
+<!-- 积分规则弹窗 -->
+<div class="modal-overlay" id="pricingModal">
+    <div class="modal">
+        <h3>💰 积分消耗规则</h3>
+        <div id="pricingContent" style="margin-bottom:16px;"></div>
+        <button class="btn btn-close" onclick="document.getElementById('pricingModal').classList.remove('show')">关闭</button>
+    </div>
+</div>
+
+<!-- 邀请弹窗 -->
+<div class="modal-overlay" id="inviteModal">
+    <div class="modal">
+        <h3>🎁 邀请好友，双方各得50积分</h3>
+        <p style="font-size:13px;color:var(--text-secondary);">复制你的专属邀请链接发给新老师，对方注册并使用服务后，双方各获50积分。</p>
+        <input type="text" id="inviteLink" readonly style="background:#f8fafc;">
+        <button class="btn" onclick="copyInviteLink()">复制链接</button>
+        <button class="btn btn-close" onclick="document.getElementById('inviteModal').classList.remove('show')">关闭</button>
+    </div>
+</div>
+
+<!-- 反馈弹窗 -->
+<div class="modal-overlay" id="feedbackModal">
+    <div class="modal">
+        <h3>💬 反馈建议</h3>
+        <textarea id="feedbackContent" placeholder="请详细描述..."></textarea>
+        <button class="btn" onclick="submitFeedback()">提交反馈</button>
+        <button class="btn btn-close" onclick="closeFeedbackModal()">关闭</button>
+    </div>
+</div>
+
+<script>
+    // ========== 配置 ==========
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const N8N_WEBHOOK_URL = 'YOUR_N8N_WEBHOOK_URL';
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentUser = null;
+    let currentMode = 'remake';
+    let currentStyle = 'simple';
+    let currentImageSource = 'ai';
+    let selectedTemplate = null;
+    let uploadedFile = null;
+
+    // ========== Toast ==========
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    // ========== 登录注册 ==========
+    async function handleLogin() {
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        if (!email || !password) { showToast('请填写邮箱和密码'); return; }
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) { showToast('登录失败：' + error.message); return; }
+        currentUser = data.user;
+        showApp();
+    }
+
+    async function handleSignup() {
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        if (!email || !password) { showToast('请填写邮箱和密码'); return; }
+        // 检查邀请码
+        const urlParams = new URLSearchParams(window.location.search);
+        const inviteCode = urlParams.get('invite');
+        const { data, error } = await supabase.auth.signUp({ email, password });
+        if (error) { showToast('注册失败：' + error.message); return; }
+        if (inviteCode) {
+            // 记录邀请关系
+            const { data: inviter } = await supabase.from('users').select('id').eq('invite_code', inviteCode).single();
+            if (inviter) {
+                await supabase.from('invite_records').insert({ inviter_id: inviter.id, invitee_id: data.user.id });
+            }
+        }
+        showToast('注册成功！已赠送50积分，请登录');
+    }
+
+    async function handleLogout() {
+        await supabase.auth.signOut();
+        currentUser = null;
+        document.getElementById('loginPage').style.display = 'flex';
+        document.getElementById('appPage').style.display = 'none';
+    }
+
+    async function showApp() {
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('appPage').style.display = 'flex';
+        document.getElementById('userEmailDisplay').textContent = currentUser.email;
+        await loadPoints();
+        await loadAnnouncements();
+        await loadTemplates();
+        await loadPricing();
+        generateInviteLink();
+    }
+
+    // ========== 积分 ==========
+    async function loadPoints() {
+        const { data } = await supabase.from('users').select('points').eq('id', currentUser.id).single();
+        document.getElementById('pointsDisplay').textContent = data ? data.points : '0';
+    }
+
+    async function handleRedeem() {
+        const code = document.getElementById('redeemCodeInput').value.trim();
+        if (!code) { showToast('请输入兑换码'); return; }
+        const { data, error } = await supabase.rpc('redeem_code', { p_user_id: currentUser.id, p_code: code });
+        if (error) { showToast('兑换失败：' + error.message); return; }
+        showToast('兑换成功！获得 ' + data + ' 积分');
+        await loadPoints();
+        closeRedeemModal();
+    }
+
+    function closeRedeemModal() {
+        document.getElementById('redeemModal').classList.remove('show');
+    }
+
+    // ========== 公告 ==========
+    async function loadAnnouncements() {
+        const { data } = await supabase.from('announcements').select('*').eq('is_active', true).order('created_at', { ascending: false });
+        if (data && data.length > 0) {
+            const latest = data[0];
+            const read = localStorage.getItem('announce_read_' + latest.id);
+            if (!read) {
+                showAnnounceModal(latest);
+            }
+            // 检查是否有更新的公告未读
+            const hasNew = data.some(a => !localStorage.getItem('announce_read_' + a.id));
+            document.getElementById('announceBadge').style.display = hasNew ? 'block' : 'none';
+        }
+    }
+
+    function showAnnounceModal(announce) {
+        document.getElementById('announceTitle').textContent = announce.title;
+        document.getElementById('announceContent').innerHTML = announce.content.replace(/\n/g, '<br>');
+        document.getElementById('announceModal').classList.add('show');
+    }
+
+    function closeAnnounceModal() {
+        const modal = document.getElementById('announceModal');
+        const box = document.getElementById('announceModalBox');
+        box.classList.add('announcement-shrinking');
+        setTimeout(async () => {
+            modal.classList.remove('show');
+            box.classList.remove('announcement-shrinking');
+            // 标记最新公告为已读
+            const { data } = await supabase.from('announcements').select('id').eq('is_active', true).order('created_at', { ascending: false }).limit(1);
+            if (data && data.length > 0) {
+                localStorage.setItem('announce_read_' + data[0].id, 'true');
+            }
+            document.getElementById('announceBadge').style.display = 'none';
+        }, 800);
+    }
+
+    document.getElementById('btnAnnouncement').addEventListener('click', async () => {
+        const { data } = await supabase.from('announcements').select('*').eq('is_active', true).order('created_at', { ascending: false });
+        const listDiv = document.getElementById('announceListContent');
+        listDiv.innerHTML = '';
+        if (data && data.length > 0) {
+            data.forEach(a => {
+                const div = document.createElement('div');
+                div.style.cssText = 'padding:8px 0;border-bottom:1px solid #eee;';
+                div.innerHTML = `<strong>${a.title}</strong><br><small>${new Date(a.created_at).toLocaleDateString()}</small><p>${a.content.replace(/\n/g,'<br>')}</p>`;
+                listDiv.appendChild(div);
+            });
+        } else {
+            listDiv.textContent = '暂无公告';
+        }
+        document.getElementById('announceListModal').classList.add('show');
+    });
+
+    // ========== 积分规则 ==========
+    async function loadPricing() {
+        const { data } = await supabase.from('pricing').select('*').eq('is_active', true).order('sort_order');
+        const container = document.getElementById('pricingContent');
+        container.innerHTML = '';
+        if (data) {
+            data.forEach(p => {
+                const div = document.createElement('div');
+                div.style.cssText = 'display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;';
+                div.innerHTML = `<span>${p.service_name} ${p.description ? '('+p.description+')' : ''}</span><strong>${p.cost} 积分/${p.unit}</strong>`;
+                container.appendChild(div);
+            });
+        }
+        // 兑换中心简版
+        const redeemPricing = document.getElementById('redeemPricing');
+        redeemPricing.innerHTML = data ? data.map(p => `${p.service_name}: ${p.cost}积分/${p.unit}`).join(' | ') : '';
+    }
+
+    document.getElementById('btnPricing').addEventListener('click', () => {
+        loadPricing();
+        document.getElementById('pricingModal').classList.add('show');
+    });
+
+    // ========== 模板 ==========
+    async function loadTemplates() {
+        const { data } = await supabase.from('templates').select('*').eq('is_active', true).order('sort_order');
+        const grid = document.getElementById('templateGrid');
+        grid.innerHTML = '';
+        if (!data) return;
+        const categories = {};
+        data.forEach(t => {
+            if (!categories[t.category]) categories[t.category] = [];
+            categories[t.category].push(t);
+        });
+        for (const [cat, templates] of Object.entries(categories)) {
+            const title = document.createElement('div');
+            title.style.cssText = 'grid-column:1/-1;font-size:14px;font-weight:600;color:var(--text-secondary);margin-top:8px;';
+            title.textContent = cat;
+            grid.appendChild(title);
+            templates.forEach(t => {
+                const card = document.createElement('div');
+                card.className = 'template-card';
+                card.innerHTML = `<div class="preview" style="background:${t.color};">${t.icon}</div><div class="info">${t.name}</div>`;
+                card.addEventListener('click', () => {
+                    document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    selectedTemplate = t.name;
+                });
+                grid.appendChild(card);
+            });
+        }
+    }
+
+    // ========== 页面切换 ==========
+    document.querySelectorAll('.sidebar .nav-item[data-page]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.sidebar .nav-item').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            const page = this.dataset.page;
+            document.getElementById('pageCreate').style.display = page === 'create' ? 'block' : 'none';
+            document.getElementById('pageHistory').style.display = page === 'history' ? 'block' : 'none';
+            if (page === 'history') loadHistory();
+        });
+    });
+
+    document.getElementById('btnRedeemCenter').addEventListener('click', () => {
+        document.getElementById('redeemModal').classList.add('show');
+    });
+
+    document.getElementById('btnFeedback').addEventListener('click', () => {
+        document.getElementById('feedbackModal').classList.add('show');
+    });
+
+    document.getElementById('btnInvite').addEventListener('click', () => {
+        document.getElementById('inviteModal').classList.add('show');
+    });
+
+    function closeFeedbackModal() {
+        document.getElementById('feedbackModal').classList.remove('show');
+    }
+
+    async function submitFeedback() {
+        const content = document.getElementById('feedbackContent').value.trim();
+        if (!content) { showToast('请填写反馈内容'); return; }
+        await supabase.from('feedbacks').insert({ user_id: currentUser.id, content });
+        showToast('感谢反馈！');
+        closeFeedbackModal();
+    }
+
+    // ========== 邀请 ==========
+    async function generateInviteLink() {
+        const { data } = await supabase.from('users').select('invite_code').eq('id', currentUser.id).single();
+        let code = data?.invite_code;
+        if (!code) {
+            code = 'INV' + Math.random().toString(36).substring(2, 10).toUpperCase();
+            await supabase.from('users').update({ invite_code: code }).eq('id', currentUser.id);
+        }
+        document.getElementById('inviteLink').value = window.location.origin + window.location.pathname + '?invite=' + code;
+    }
+
+    function copyInviteLink() {
+        const input = document.getElementById('inviteLink');
+        input.select();
+        document.execCommand('copy');
+        showToast('链接已复制，发给新老师吧！');
+    }
+
+    // ========== 模式切换 ==========
+    document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', function() {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            this.classList.add('active');
+            currentMode = this.dataset.mode;
+            document.getElementById('tabDesc').textContent = {
+                create: '输入文字内容，AI为你从零生成精美课件',
+                remake: '保留原内容，全新视觉风格和排版',
+                enrich: '在原页面上直接增加讲解、例子和润色'
+            }[currentMode];
+            document.getElementById('uploadZone').style.display = currentMode === 'create' ? 'none' : 'block';
+            document.getElementById('textInputArea').style.display = currentMode === 'create' ? 'block' : 'none';
+            checkSubmitReady();
+        });
+    });
+
+    // ========== 文件上传 ==========
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    uploadZone.addEventListener('click', () => fileInput.click());
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.style.borderColor = 'var(--primary)'; });
+    uploadZone.addEventListener('dragleave', () => uploadZone.style.borderColor = 'var(--border)');
+    uploadZone.addEventListener('drop', e => {
+        e.preventDefault();
+        uploadZone.style.borderColor = 'var(--border)';
+        if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', e => { if (e.target.files.length > 0) handleFile(e.target.files[0]); });
+
+    function handleFile(file) {
+        if (!file.name.endsWith('.pptx')) { showToast('请上传 .pptx 文件'); return; }
+        uploadedFile = file;
+        uploadZone.classList.add('has-file');
+        document.getElementById('fileNameDisplay').textContent = '已选择：' + file.name;
+        checkSubmitReady();
+    }
+
+    // 风格与图片来源
+    document.querySelectorAll('.style-btn').forEach(b => b.addEventListener('click', function() {
+        document.querySelectorAll('.style-btn').forEach(x => x.classList.remove('active'));
+        this.classList.add('active');
+        currentStyle = this.dataset.style;
+    }));
+    document.querySelectorAll('.source-btn').forEach(b => b.addEventListener('click', function() {
+        document.querySelectorAll('.source-btn').forEach(x => x.classList.remove('active'));
+        this.classList.add('active');
+        currentImageSource = this.dataset.source;
+    }));
+
+    function checkSubmitReady() {
+        const btn = document.getElementById('btnSubmit');
+        if (currentMode === 'create') {
+            btn.disabled = !document.querySelector('#textInputArea textarea').value.trim();
+        } else {
+            btn.disabled = !uploadedFile;
+        }
+    }
+    document.querySelector('#textInputArea textarea').addEventListener('input', checkSubmitReady);
+
+    // ========== 提交优化 ==========
+    document.getElementById('btnSubmit').addEventListener('click', async () => {
+        const btn = document.getElementById('btnSubmit');
+        btn.disabled = true;
+        btn.textContent = '⏳ 正在优化中...';
+        try {
+            const formData = new FormData();
+            formData.append('user_id', currentUser.id);
+            formData.append('mode', currentMode);
+            formData.append('grade', document.getElementById('gradeSelect').value);
+            formData.append('subject', document.getElementById('subjectSelect').value);
+            formData.append('style', currentStyle);
+            formData.append('image_source', currentImageSource);
+            formData.append('template', selectedTemplate || '默认');
+            if (currentMode !== 'create' && uploadedFile) formData.append('file', uploadedFile);
+            if (currentMode === 'create') formData.append('text', document.querySelector('#textInputArea textarea').value);
+
+            const res = await fetch(N8N_WEBHOOK_URL, { method: 'POST', body: formData });
+            const result = await res.json();
+            if (result.success && result.download_url) {
+                showToast('优化完成！开始下载');
+                const a = document.createElement('a');
+                a.href = result.download_url;
+                a.download = '优化后课件.pptx';
+                a.click();
+                await loadPoints();
+                // 如果是邀请新用户首次完成，n8n会处理奖励，这里刷新积分
+            } else {
+                showToast('处理失败：' + (result.error || '未知错误'));
+            }
+        } catch (err) {
+            showToast('网络错误');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '🚀 开始优化 PPT';
+        }
+    });
+
+    // ========== 历史 ==========
+    async function loadHistory() {
+        const { data } = await supabase.from('ppt_history').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(20);
+        const container = document.getElementById('historyList');
+        if (!data || data.length === 0) {
+            container.innerHTML = '<p style="color:var(--text-secondary);">暂无历史记录</p>';
+            return;
+        }
+        container.innerHTML = data.map(item => `
+            <div class="history-item">
+                <span>${item.original_name || '课件'} - ${new Date(item.created_at).toLocaleDateString()}</span>
+                <a href="${item.download_url}" download>下载</a>
+            </div>
+        `).join('');
+    }
+
+    // 用户协议与隐私政策弹窗（示例）
+    window.showUserAgreement = () => alert('《用户协议》待补充');
+    window.showPrivacyPolicy = () => alert('《隐私政策》待补充');
+
+    // ========== 初始化 ==========
+    async function init() {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+            currentUser = session.user;
+            showApp();
+        }
+    }
+    init();
+</script>
+</body>
+</html>

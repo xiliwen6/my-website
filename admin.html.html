@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>课件魔法师 - 管理后台</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --bg: #f0f4ff;
+            --sidebar-bg: #ffffff;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --radius: 12px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            min-height: 100vh;
+        }
+        /* 侧边栏 */
+        .sidebar {
+            width: 220px;
+            background: var(--sidebar-bg);
+            border-right: 1px solid var(--border);
+            padding: 24px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            box-shadow: var(--shadow);
+            z-index: 10;
+            flex-shrink: 0;
+        }
+        .sidebar h2 {
+            font-size: 18px;
+            color: var(--primary);
+            margin-bottom: 20px;
+            padding: 0 8px;
+        }
+        .sidebar .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 14px;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+            font-family: inherit;
+            transition: 0.2s;
+        }
+        .sidebar .nav-item:hover, .sidebar .nav-item.active {
+            background: #eff6ff;
+            color: var(--primary);
+            font-weight: 600;
+        }
+        /* 主内容 */
+        .main {
+            flex: 1;
+            padding: 32px;
+            overflow-y: auto;
+        }
+        .page { display: none; }
+        .page.active { display: block; }
+        h3 { margin-bottom: 16px; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+        th, td {
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            text-align: left;
+            font-size: 13px;
+        }
+        th { background: #f8fafc; font-weight: 600; }
+        input, select, textarea {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+            margin: 4px 4px 8px 0;
+        }
+        .btn {
+            padding: 8px 16px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-family: inherit;
+            margin-right: 4px;
+        }
+        .btn-del { background: #ef4444; }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+        .section { background: white; padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 20px; }
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e293b;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<div class="sidebar">
+    <h2>⚙️ 管理后台</h2>
+    <button class="nav-item active" data-page="announce">📢 公告管理</button>
+    <button class="nav-item" data-page="templates">📐 模板管理</button>
+    <button class="nav-item" data-page="redeem">🎟️ 兑换码</button>
+    <button class="nav-item" data-page="users">👥 用户积分</button>
+    <button class="nav-item" data-page="pricing">💰 积分规则</button>
+    <button class="nav-item" data-page="api">🤖 API 与模型配置</button>
+    <button class="nav-item" data-page="knowledge">📚 知识库</button>
+    <button class="nav-item" data-page="invites">🎁 推广记录</button>
+    <button class="nav-item" data-page="feedbacks">💬 用户反馈</button>
+</div>
+
+<div class="main">
+    <!-- 公告管理 -->
+    <div class="page active" id="page-announce">
+        <h3>📢 公告管理</h3>
+        <div class="section">
+            <input type="text" id="announceTitle" placeholder="公告标题" style="width:100%;">
+            <textarea id="announceContent" placeholder="公告内容" style="width:100%;height:80px;"></textarea>
+            <label><input type="checkbox" id="announceActive" checked> 启用</label>
+            <button class="btn" onclick="addAnnounce()">发布公告</button>
+        </div>
+        <table id="announceTable">
+            <tr><th>标题</th><th>状态</th><th>时间</th><th>操作</th></tr>
+        </table>
+    </div>
+
+    <!-- 模板管理 -->
+    <div class="page" id="page-templates">
+        <h3>📐 模板管理</h3>
+        <div class="section">
+            <input type="text" id="tplName" placeholder="模板名称">
+            <select id="tplCategory">
+                <option>简约</option><option>卡通</option><option>商务</option><option>国风</option><option>清新</option><option>科技</option><option>其他</option>
+            </select>
+            <input type="text" id="tplIcon" placeholder="图标emoji" style="width:80px;">
+            <input type="color" id="tplColor" value="#2563eb">
+            <button class="btn" onclick="addTemplate()">添加</button>
+        </div>
+        <table id="tplTable">
+            <tr><th>分类</th><th>名称</th><th>图标</th><th>颜色</th><th>状态</th><th>操作</th></tr>
+        </table>
+    </div>
+
+    <!-- 兑换码 -->
+    <div class="page" id="page-redeem">
+        <h3>🎟️ 兑换码管理</h3>
+        <div class="section">
+            <input type="number" id="redeemPoints" placeholder="积分数" value="100">
+            <input type="number" id="redeemCount" placeholder="生成数量" value="10">
+            <button class="btn" onclick="genCodes()">批量生成</button>
+        </div>
+        <table id="redeemTable">
+            <tr><th>兑换码</th><th>积分</th><th>状态</th><th>使用者</th><th>使用时间</th></tr>
+        </table>
+    </div>
+
+    <!-- 用户积分 -->
+    <div class="page" id="page-users">
+        <h3>👥 用户与积分管理</h3>
+        <table id="usersTable">
+            <tr><th>邮箱</th><th>积分</th><th>邀请码</th><th>注册时间</th><th>操作</th></tr>
+        </table>
+    </div>
+
+    <!-- 积分规则 -->
+    <div class="page" id="page-pricing">
+        <h3>💰 积分消耗规则</h3>
+        <div class="section">
+            <input type="text" id="priceName" placeholder="服务名称">
+            <input type="text" id="priceDesc" placeholder="描述">
+            <input type="number" id="priceCost" placeholder="消耗积分">
+            <input type="text" id="priceUnit" value="次" style="width:60px;">
+            <button class="btn" onclick="addPricing()">添加规则</button>
+        </div>
+        <table id="pricingTable">
+            <tr><th>服务</th><th>描述</th><th>积分</th><th>单位</th><th>状态</th><th>操作</th></tr>
+        </table>
+    </div>
+
+    <!-- API 与模型配置 -->
+    <div class="page" id="page-api">
+        <h3>🤖 API 与模型配置</h3>
+        <div id="apiConfigContainer"></div>
+    </div>
+
+    <!-- 知识库 -->
+    <div class="page" id="page-knowledge">
+        <h3>📚 知识库管理</h3>
+        <div class="section" style="margin-bottom:16px;">
+            <p><strong>当前模式：Supabase 本地知识库</strong></p>
+            <p style="color:var(--text-secondary);font-size:13px;">知识点存于 knowledge_base 表，你可通过下方表格增删改。</p>
+        </div>
+        <div class="section" style="margin-bottom:16px;">
+            <h4>🔮 预留：升级到云端知识库</h4>
+            <p style="font-size:13px;color:var(--text-secondary);">当你需要更大容量或语义搜索时，在此填入云端知识库 API。保存后系统将自动切换。</p>
+            <input type="text" id="knApiUrl" placeholder="知识库 API 地址">
+            <input type="text" id="knApiKey" placeholder="知识库 API Key">
+            <input type="text" id="knIndexName" placeholder="知识库索引名称">
+            <label><input type="checkbox" id="knEnabled"> 启用云端知识库</label>
+            <button class="btn" onclick="saveKnowledgeConfig()">保存配置</button>
+        </div>
+        <div class="section">
+            <h4>本地知识点</h4>
+            <input type="text" id="knGrade" placeholder="年级" style="width:80px;">
+            <input type="text" id="knSubject" placeholder="科目" style="width:100px;">
+            <input type="text" id="knTopic" placeholder="章节/知识点" style="width:150px;">
+            <textarea id="knContent" placeholder="教材原文或知识点" style="width:100%;height:60px;"></textarea>
+            <button class="btn" onclick="addKnowledge()">添加知识点</button>
+        </div>
+        <table id="knTable">
+            <tr><th>年级</th><th>科目</th><th>章节</th><th>内容</th><th>操作</th></tr>
+        </table>
+    </div>
+
+    <!-- 推广记录 -->
+    <div class="page" id="page-invites">
+        <h3>🎁 推广记录</h3>
+        <table id="inviteTable">
+            <tr><th>邀请人</th><th>被邀请人</th><th>完成首单</th><th>奖励已发</th><th>时间</th></tr>
+        </table>
+    </div>
+
+    <!-- 反馈 -->
+    <div class="page" id="page-feedbacks">
+        <h3>💬 用户反馈</h3>
+        <table id="feedbackTable">
+            <tr><th>用户</th><th>内容</th><th>时间</th></tr>
+        </table>
+    </div>
+</div>
+
+<script>
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2000);
+    }
+
+    // 页面切换
+    document.querySelectorAll('.sidebar .nav-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.sidebar .nav-item').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const pageName = btn.dataset.page;
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-' + pageName).classList.add('active');
+            // 加载对应数据
+            if (pageName === 'announce') loadAnnounce();
+            if (pageName === 'templates') loadTemplates();
+            if (pageName === 'redeem') loadRedeem();
+            if (pageName === 'users') loadUsers();
+            if (pageName === 'pricing') loadPricing();
+            if (pageName === 'api') loadApiConfig();
+            if (pageName === 'knowledge') loadKnowledge();
+            if (pageName === 'invites') loadInvites();
+            if (pageName === 'feedbacks') loadFeedbacks();
+        });
+    });
+
+    // 公告
+    async function loadAnnounce() {
+        const { data } = await supabase.from('announcements').select('*').order('created_at', { ascending: false });
+        const table = document.getElementById('announceTable');
+        table.innerHTML = '<tr><th>标题</th><th>状态</th><th>时间</th><th>操作</th></tr>';
+        if (data) data.forEach(a => {
+            const row = table.insertRow();
+            row.innerHTML = `
+                <td>${a.title}</td>
+                <td>${a.is_active ? '✅启用' : '❌禁用'}</td>
+                <td>${new Date(a.created_at).toLocaleString()}</td>
+                <td>
+                    <button class="btn btn-sm" onclick="toggleAnnounce('${a.id}', ${!a.is_active})">${a.is_active ? '禁用' : '启用'}</button>
+                    <button class="btn btn-sm btn-del" onclick="deleteAnnounce('${a.id}')">删除</button>
+                </td>`;
+        });
+    }
+    async function addAnnounce() {
+        const title = document.getElementById('announceTitle').value.trim();
+        const content = document.getElementById('announceContent').value.trim();
+        if (!title) return showToast('请填标题');
+        await supabase.from('announcements').insert({ title, content, is_active: document.getElementById('announceActive').checked });
+        showToast('公告已发布');
+        loadAnnounce();
+    }
+    async function toggleAnnounce(id, status) {
+        await supabase.from('announcements').update({ is_active: status }).eq('id', id);
+        loadAnnounce();
+    }
+    async function deleteAnnounce(id) {
+        await supabase.from('announcements').delete().eq('id', id);
+        loadAnnounce();
+    }
+
+    // 模板
+    async function loadTemplates() {
+        const { data } = await supabase.from('templates').select('*').order('sort_order');
+        const table = document.getElementById('tplTable');
+        table.innerHTML = '<tr><th>分类</th><th>名称</th><th>图标</th><th>颜色</th><th>状态</th><th>操作</th></tr>';
+        if (data) data.forEach(t => {
+            const row = table.insertRow();
+            row.innerHTML = `
+                <td>${t.category}</td>
+                <td>${t.name}</td>
+                <td>${t.icon}</td>
+                <td><span style="display:inline-block;width:20px;height:20px;background:${t.color};border-radius:4px;"></span></td>
+                <td>${t.is_active ? '✅' : '❌'}</td>
+                <td>
+                    <button class="btn btn-sm" onclick="toggleTpl('${t.id}', ${!t.is_active})">${t.is_active ? '禁用' : '启用'}</button>
+                    <button class="btn btn-sm btn-del" onclick="deleteTpl('${t.id}')">删除</button>
+                </td>`;
+        });
+    }
+    async function addTemplate() {
+        const name = document.getElementById('tplName').value.trim();
+        const category = document.getElementById('tplCategory').value;
+        const icon = document.getElementById('tplIcon').value || '📊';
+        const color = document.getElementById('tplColor').value;
+        if (!name) return showToast('请填名称');
+        await supabase.from('templates').insert({ name, category, icon, color });
+        showToast('模板已添加');
+        loadTemplates();
+    }
+    async function toggleTpl(id, status) {
+        await supabase.from('templates').update({ is_active: status }).eq('id', id);
+        loadTemplates();
+    }
+    async function deleteTpl(id) {
+        await supabase.from('templates').delete().eq('id', id);
+        loadTemplates();
+    }
+
+    // 兑换码
+    async function loadRedeem() {
+        const { data } = await supabase.from('redeem_codes').select('*').order('id', { ascending: false }).limit(50);
+        const table = document.getElementById('redeemTable');
+        table.innerHTML = '<tr><th>兑换码</th><th>积分</th><th>状态</th><th>使用者</th><th>使用时间</th></tr>';
+        if (data) data.forEach(r => {
+            const row = table.insertRow();
+            row.innerHTML = `
+                <td>${r.code}</td>
+                <td>${r.points}</td>
+                <td>${r.is_used ? '已用' : '可用'}</td>
+                <td>${r.used_by || '-'}</td>
+                <td>${r.used_at ? new Date(r.used_at).toLocaleString() : '-'}</td>`;
+        });
+    }
+    async function genCodes() {
+        const points = parseInt(document.getElementById('redeemPoints').value) || 100;
+        const count = parseInt(document.getElementById('redeemCount').value) || 10;
+        const codes = [];
+        for (let i = 0; i < count; i++) {
+            const code = 'PPT' + Math.random().toString(36).substring(2, 8).toUpperCase() + '-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+            codes.push({ code, points });
+        }
+        await supabase.from('redeem_codes').insert(codes);
+        showToast(`已生成 ${count} 个兑换码`);
+        loadRedeem();
+    }
+
+    // 用户积分
+    async function loadUsers() {
+        const { data } = await supabase.from('users').select('*').order('created_at', { ascending: false });
+        const table = document.getElementById('usersTable');
+        table.innerHTML = '<tr><th>邮箱</th><th>积分</th><th>邀请码</th><th>注册时间</th><th>操作</th></tr>';
+        if (data) data.forEach(u => {
+            const row = table.insertRow();
+            row.innerHTML = `
+                <td>${u.email || '-'}</td>
+                <td>${u.points}</td>
+                <td>${u.invite_code || '-'}</td>
+                <td>${new Date(u.created_at).toLocaleString()}</td>
+                <td>
+                    <input type="number" id="pts-${u.id}" value="${u.points}" style="width:70px;">
+                    <button class="btn btn-sm" onclick="updatePoints('${u.id}')">保存</button>
+                </td>`;
+        });
+    }
+    async function updatePoints(userId) {
+        const newPts = parseInt(document.getElementById('pts-' + userId).value);
+        if (isNaN(newPts)) return;
+        await supabase.from('users').update({ points: newPts }).eq('id', userId);
+        showToast('积分已更新');
+    }
+
+    // 积分规则
+    async function loadPricing() {
+        const { data } = await supabase.from('pricing').select('*').order('sort_order');
+        const table = document.getElementById('pricingTable');
+        table.innerHTML = '<tr><th>服务</th><th>描述</th><th>积分</th><th>单位</th><th>状态</th><th>操作</th></tr>';
+        if (data) data.forEach(p => {
+            const row = table.insertRow();
+            row.innerHTML = `
+                <td>${p.service_name}</td>
+                <td>${p.description || ''}</td>
+                <td>${p.cost}</td>
+                <td>${p.unit}</td>
+                <td>${p.is_active ? '✅' : '❌'}</td>
+                <td>
+                    <button class="btn btn-sm" onclick="togglePricing('${p.id}', ${!p.is_active})">${p.is_active ? '禁用' : '启用'}</button>
+                    <button class="btn btn-sm btn-del" onclick="deletePricing('${p.id}')">删除</button>
+                </td>`;
+        });
+    }
+    async function addPricing() {
+        const service_name = document.getElementById('priceName').value.trim();
+        const description = document.getElementById('priceDesc').value.trim();
+        const cost = parseInt(document.getElementById('priceCost').value);
+        const unit = document.getElementById('priceUnit').value || '次';
+        if (!service_name || isNaN(cost)) return showToast('请填写完整');
+        await supabase.from('pricing').insert({ service_name, description, cost, unit });
+        showToast('规则已添加');
+        loadPricing();
+    }
+    async function togglePricing(id, status) {
+        await supabase.from('pricing').update({ is_active: status }).eq('id', id);
+        loadPricing();
+    }
+    async function deletePricing(id) {
+        await supabase.from('pricing').delete().eq('id', id);
+        loadPricing();
+    }
+
+    // API 配置
+    async function loadApiConfig() {
+        const { data } = await supabase.from('model_config').select('*');
+        const container = document.getElementById('apiConfigContainer');
+        container.innerHTML = '';
+        if (data) data.forEach(m => {
+            const div = document.createElement('div');
+            div.className = 'section';
+            div.innerHTML = `
+                <h4>${m.model_type === 'text' ? '✍️ 文字模型' : m.model_type === 'image' ? '🖼️ 生图模型' : m.model_type === 'video' ? '🎬 视频模型' : '📚 知识库接口'}</h4>
+                <input type="text" id="api_url_${m.model_type}" value="${m.api_url}" placeholder="API 地址" style="width:100%;">
+                <input type="text" id="api_key_${m.model_type}" value="${m.api_key}" placeholder="API Key" style="width:100%;">
+                <input type="text" id="model_name_${m.model_type}" value="${m.model_name}" placeholder="模型名称">
+                <button class="btn" onclick="saveApiConfig('${m.model_type}')">保存</button>
+                <hr style="margin-top:8px;">
+            `;
+            container.appendChild(div);
+        });
+    }
+    async function saveApiConfig(type) {
+        const api_url = document.getElementById('api_url_' + type).value;
+        const api_key = document.getElementById('api_key_' + type).value;
+        const model_name = document.getElementById('model_name_' + type).value;
+        await supabase.from('model_config').update({ api_url, api_key, model_name, updated_at: new Date() }).eq('model_type', type);
+        showToast('配置已保存');
+    }
+
+    // 知识库
+    async function loadKnowledge() {
+        const { data } = await supabase.from('knowledge_base').select('*').order('id', { ascending: false }).limit(50);
+        const table = document.getElementById('knTable');
+        table.innerHTML = '<tr><th>年级</th><th>科目</th><th>章节</th><th>内容</th><th>操作</th></tr>';
+        if (data) data.forEach(k => {
+            const row = table.insertRow();
+            row.innerHTML = `
+                <td>${k.grade}</td><td>${k.subject}</td><td>${k.topic || ''}</td>
+                <td>${k.content.substring(0, 30)}...</td>
+                <td><button class="btn btn-sm btn-del" onclick="deleteKnowledge('${k.id}')">删除</button></td>`;
+        });
+        // 加载云端预留配置
+        const { data: knConfig } = await supabase.from('model_config').select('*').eq('model_type', 'knowledge').single();
+        if (knConfig) {
+            document.getElementById('knApiUrl').value = knConfig.api_url;
+            document.getElementById('knApiKey').value = knConfig.api_key;
+            document.getElementById('knIndexName').value = knConfig.model_name;
+            document.getElementById('knEnabled').checked = knConfig.is_active;
+        }
+    }
+    async function addKnowledge() {
+        const grade = document.getElementById('knGrade').value.trim();
+        const subject = document.getElementById('knSubject').value.trim();
+        const topic = document.getElementById('knTopic').value.trim();
+        const content = document.getElementById('knContent').value.trim();
+        if (!grade || !subject || !content) return showToast('请填年级、科目和内容');
+        await supabase.from('knowledge_base').insert({ grade, subject, topic, content });
+        showToast('知识点已添加');
+        loadKnowledge();
+    }
+    async function deleteKnowledge(id) {
+        await supabase.from('knowledge_base').delete().eq('id', id);
+        loadKnowledge();
+    }
+    async function saveKnowledgeConfig() {
+        const api_url = document.getElementById('knApiUrl').value;
+        const api_key = document.getElementById('knApiKey').value;
+        const model_name = document.getElementById('knIndexName').value;
+        const is_active = document.getElementById('knEnabled').checked;
+        await supabase.from('model_config').update({ api_url, api_key, model_name, is_active, updated_at: new Date() }).eq('model_type', 'knowledge');
+        showToast('知识库配置已保存');
+    }
+
+    // 推广记录
+    async function loadInvites() {
+        const { data } = await supabase.from('invite_records').select('*').order('created_at', { ascending: false }).limit(50);
+        const table = document.getElementById('inviteTable');
+        table.innerHTML = '<tr><th>邀请人</th><th>被邀请人</th><th>完成首单</th><th>奖励已发</th><th>时间</th></tr>';
+        if (data) data.forEach(i => {
+            const row = table.insertRow();
+            row.innerHTML = `
+                <td>${i.inviter_id || '-'}</td><td>${i.invitee_id || '-'}</td>
+                <td>${i.invitee_completed ? '✅' : '❌'}</td><td>${i.reward_granted ? '✅' : '❌'}</td>
+                <td>${new Date(i.created_at).toLocaleString()}</td>`;
+        });
+    }
+
+    // 反馈
+    async function loadFeedbacks() {
+        const { data } = await supabase.from('feedbacks').select('*').order('created_at', { ascending: false }).limit(50);
+        const table = document.getElementById('feedbackTable');
+        table.innerHTML = '<tr><th>用户</th><th>内容</th><th>时间</th></tr>';
+        if (data) data.forEach(f => {
+            const row = table.insertRow();
+            row.innerHTML = `<td>${f.user_id || '-'}</td><td>${f.content}</td><td>${new Date(f.created_at).toLocaleString()}</td>`;
+        });
+    }
+
+    // 初始加载
+    loadAnnounce();
+</script>
+</body>
+</html>
